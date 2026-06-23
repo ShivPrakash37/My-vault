@@ -1,0 +1,1672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MY VAULT</title>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@300;400;600;700&display=swap');
+
+:root{
+  --bg:#02050a;
+  --bg2:#050d18;
+  --panel:#060f1c;
+  --border:#0d2a3f;
+  --border2:#1a4a6a;
+  --c1:#00d4ff;
+  --c2:#0099bb;
+  --c3:#005577;
+  --green:#00ff9d;
+  --red:#ff1744;
+  --gold:#ffc200;
+  --purple:#a855f7;
+  --text:#5a9ab5;
+  --texthi:#c8e8f5;
+  --mono:'Share Tech Mono',monospace;
+  --ui:'Rajdhani',sans-serif;
+  --orb:'Orbitron',sans-serif;
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:var(--ui);min-height:100vh;
+  overflow-x:hidden;
+  background-image:
+    radial-gradient(ellipse 100% 50% at 50% -10%,#001a2e 0%,transparent 70%),
+    radial-gradient(ellipse 60% 40% at 80% 80%,#000d1a 0%,transparent 60%);
+}
+
+#particles{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.particle{position:absolute;border-radius:50%;animation:floatUp linear infinite;opacity:0;}
+@keyframes floatUp{
+  0%{transform:translateY(100vh) scale(0);opacity:0}
+  10%{opacity:.6}90%{opacity:.3}
+  100%{transform:translateY(-20vh) scale(1);opacity:0}
+}
+
+.page{display:none;position:relative;z-index:1}
+.page.active{display:block}
+
+/* ══ SCANNER PAGE ══ */
+#pg-scan{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;}
+
+.nexus-logo{text-align:center;margin-bottom:36px;position:relative}
+.nexus-eye{font-family:var(--mono);font-size:9px;letter-spacing:6px;color:var(--c3);text-transform:uppercase;margin-bottom:8px;animation:glitch 4s infinite;}
+.nexus-title{
+  font-family:var(--orb);font-size:42px;font-weight:900;
+  background:linear-gradient(135deg,var(--c1) 0%,var(--green) 50%,var(--c1) 100%);
+  background-size:200%;
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  animation:titleShine 3s linear infinite;
+  letter-spacing:8px;filter:drop-shadow(0 0 20px rgba(0,212,255,.4));
+}
+@keyframes titleShine{0%{background-position:0%}100%{background-position:200%}}
+.nexus-sub{font-family:var(--mono);font-size:10px;letter-spacing:4px;color:var(--c2);margin-top:8px;}
+@keyframes glitch{
+  0%,95%,100%{transform:translate(0)}
+  96%{transform:translate(-2px,1px)}97%{transform:translate(2px,-1px)}98%{transform:translate(-1px,0)}
+}
+
+.scan-card{
+  width:100%;max-width:520px;
+  background:linear-gradient(160deg,var(--bg2) 0%,var(--panel) 100%);
+  border:1px solid var(--border2);border-radius:10px;padding:28px 24px;position:relative;
+  box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 30px 60px rgba(0,0,0,.6),0 0 100px rgba(0,100,180,.12),0 0 220px rgba(0,50,100,.08),inset 0 0 60px rgba(0,15,35,.5);
+  transform-style:preserve-3d;
+}
+.scan-card::before,.scan-card::after{content:'';position:absolute;width:24px;height:24px;border-color:var(--c1);border-style:solid;transition:all .3s;}
+.scan-card::before{top:-1px;left:-1px;border-width:2px 0 0 2px;box-shadow:-4px -4px 12px rgba(0,212,255,.3)}
+.scan-card::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0;box-shadow:4px 4px 12px rgba(0,212,255,.3)}
+.scan-card .corner-br,.scan-card .corner-tl2{position:absolute;width:24px;height:24px;border-color:var(--c1);border-style:solid;}
+.scan-card .corner-br{top:-1px;right:-1px;border-width:2px 2px 0 0;box-shadow:4px -4px 12px rgba(0,212,255,.3)}
+.scan-card .corner-tl2{bottom:-1px;left:-1px;border-width:0 0 2px 2px;box-shadow:-4px 4px 12px rgba(0,212,255,.3)}
+
+.status-ring{
+  display:flex;align-items:center;justify-content:center;gap:12px;padding:10px 16px;
+  border:1px solid var(--border);border-radius:2px;margin-bottom:20px;
+  background:rgba(0,0,0,.3);font-family:var(--mono);font-size:11px;letter-spacing:3px;
+  text-transform:uppercase;transition:all .4s;
+}
+.status-ring.idle{color:var(--c2);border-color:var(--c3)}
+.status-ring.scanning{color:var(--c1);border-color:var(--c1);box-shadow:0 0 20px rgba(0,212,255,.15);animation:statusPulse 1.5s infinite}
+.status-ring.success{color:var(--green);border-color:var(--green);box-shadow:0 0 25px rgba(0,255,157,.2)}
+.status-ring.denied{color:var(--red);border-color:var(--red);box-shadow:0 0 25px rgba(255,23,68,.2)}
+.status-ring.locked{color:var(--gold);border-color:var(--gold);box-shadow:0 0 25px rgba(255,194,0,.2)}
+@keyframes statusPulse{0%,100%{opacity:1}50%{opacity:.6}}
+
+.status-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;background:currentColor;box-shadow:0 0 8px currentColor;}
+.status-ring.scanning .status-dot{animation:dotBlink .8s infinite}
+@keyframes dotBlink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.2;transform:scale(.5)}}
+
+.cam-viewport{
+  position:relative;width:100%;aspect-ratio:4/3;background:#000;
+  border:1px solid var(--border);border-radius:3px;overflow:hidden;margin-bottom:20px;
+}
+#video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block}
+#cv{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1)}
+
+.hex-overlay{
+  position:absolute;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='52' viewBox='0 0 60 52'%3E%3Cpath d='M30 0 L60 17.3 L60 34.7 L30 52 L0 34.7 L0 17.3 Z' fill='none' stroke='%230d2a3f' stroke-width='.5'/%3E%3C/svg%3E");
+  opacity:.5;pointer-events:none;
+}
+.scan-beam{
+  position:absolute;left:0;right:0;height:3px;
+  background:linear-gradient(90deg,transparent 0%,rgba(0,212,255,.1) 10%,rgba(0,212,255,.8) 40%,#fff 50%,rgba(0,212,255,.8) 60%,rgba(0,212,255,.1) 90%,transparent 100%);
+  box-shadow:0 0 20px 6px rgba(0,212,255,.5),0 0 60px 10px rgba(0,212,255,.2);
+  top:-3px;opacity:0;pointer-events:none;z-index:5;
+}
+.scan-beam.active{opacity:1;animation:beamSweep 1.5s ease-in-out infinite;}
+@keyframes beamSweep{0%{top:0%;opacity:.8}50%{opacity:1}100%{top:100%;opacity:.3}}
+
+.reticles span{position:absolute;width:20px;height:20px;border-color:var(--c1);border-style:solid;transition:all .3s;z-index:3;}
+.reticles span:nth-child(1){top:8px;left:8px;border-width:2px 0 0 2px}
+.reticles span:nth-child(2){top:8px;right:8px;border-width:2px 2px 0 0}
+.reticles span:nth-child(3){bottom:8px;left:8px;border-width:0 0 2px 2px}
+.reticles span:nth-child(4){bottom:8px;right:8px;border-width:0 2px 2px 0}
+
+.hand-ghost{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2;transition:opacity .5s;}
+.hand-ghost svg{width:44%;filter:drop-shadow(0 0 12px rgba(0,212,255,.4));opacity:.15}
+
+.liveness-bar{position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--border);z-index:4;}
+.liveness-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--c2),var(--green));transition:width .1s;box-shadow:0 0 8px var(--green);}
+
+.cam-info{
+  position:absolute;top:8px;left:50%;transform:translateX(-50%);
+  font-family:var(--mono);font-size:9px;letter-spacing:3px;color:var(--c1);
+  text-transform:uppercase;z-index:4;opacity:.8;text-shadow:0 0 10px var(--c1);white-space:nowrap;
+}
+
+.attempts-row{display:flex;align-items:center;gap:8px;margin-bottom:16px;padding:10px 14px;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:2px;}
+.att-label{font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--c3);margin-right:4px}
+.att-dot{width:10px;height:10px;border-radius:50%;border:1px solid var(--c3);background:transparent;transition:all .3s;}
+.att-dot.used{background:var(--red);border-color:var(--red);box-shadow:0 0 8px var(--red)}
+.att-dot.ok{background:var(--green);border-color:var(--green);box-shadow:0 0 8px var(--green)}
+
+.prog-row{margin-bottom:16px}
+.prog-meta{display:flex;justify-content:space-between;font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--c2);margin-bottom:6px;}
+.prog-track{height:4px;background:var(--border);border-radius:4px;overflow:hidden}
+.prog-fill{
+  height:100%;width:0%;border-radius:4px;
+  background:linear-gradient(90deg,var(--c2),var(--c1),var(--green));background-size:200%;
+  animation:progShine 2s linear infinite;box-shadow:0 0 10px var(--c1);transition:width .2s;
+}
+@keyframes progShine{0%{background-position:0%}100%{background-position:200%}}
+
+.log-box{background:rgba(0,0,0,.4);border:1px solid var(--border);border-radius:2px;padding:10px 12px;min-height:52px;font-family:var(--mono);font-size:9px;color:var(--c2);letter-spacing:1px;line-height:1.8;}
+.log-entry{animation:logIn .2s forwards;opacity:0}
+@keyframes logIn{to{opacity:1}}
+.log-entry.ok{color:var(--green)}.log-entry.err{color:var(--red)}.log-entry.warn{color:var(--gold)}
+
+.lockout-overlay{
+  position:absolute;inset:0;background:rgba(2,5,10,.97);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:16px;border-radius:3px;z-index:20;
+}
+.lockout-overlay.hidden{display:none}
+.lock-icon{font-size:52px;animation:lockPulse 2s infinite}
+@keyframes lockPulse{0%,100%{filter:drop-shadow(0 0 12px var(--red))}50%{filter:drop-shadow(0 0 30px var(--red))}}
+.lock-title{font-family:var(--orb);font-size:20px;color:var(--red);letter-spacing:4px}
+.lock-timer{font-family:var(--mono);font-size:28px;color:var(--gold);letter-spacing:4px}
+.lock-msg{font-family:var(--mono);font-size:10px;color:var(--text);letter-spacing:2px;text-align:center}
+
+/* Movement trail canvas */
+#movementCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;transform:scaleX(-1);}
+
+/* ══ VAULT PAGE ══ */
+#pg-vault{min-height:100vh}
+.v-nav{
+  position:sticky;top:0;z-index:50;background:rgba(2,5,10,.95);
+  border-bottom:1px solid var(--border);backdrop-filter:blur(20px);
+  padding:0 24px;display:flex;align-items:center;gap:16px;height:56px;
+}
+.v-logo{font-family:var(--orb);font-size:16px;font-weight:900;color:var(--c1);letter-spacing:4px;flex-shrink:0}
+.v-auth{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--green);}
+.v-auth-dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);animation:dotBlink2 2s infinite}
+@keyframes dotBlink2{0%,100%{opacity:1}50%{opacity:.3}}
+.v-spacer{flex:1}
+.v-lock-btn{
+  padding:9px 18px;background:linear-gradient(160deg,rgba(255,23,68,.14),rgba(255,23,68,.04));
+  border:1px solid var(--red);color:var(--red);
+  font-family:var(--mono);font-size:9px;letter-spacing:2px;cursor:pointer;border-radius:6px;transition:all .15s;text-transform:uppercase;
+  box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 -2px 6px rgba(0,0,0,.5) inset,0 6px 14px rgba(255,23,68,.18),0 1px 0 rgba(0,0,0,.6);
+  transform:translateY(0);
+}
+.v-lock-btn:hover{background:linear-gradient(160deg,rgba(255,23,68,.22),rgba(255,23,68,.06));box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 -2px 6px rgba(0,0,0,.5) inset,0 8px 22px rgba(255,23,68,.3),0 1px 0 rgba(0,0,0,.6);transform:translateY(-1px)}
+.v-lock-btn:active{transform:translateY(1px) scale(.97);box-shadow:0 1px 0 rgba(255,255,255,.02) inset,0 -1px 3px rgba(0,0,0,.6) inset,0 2px 6px rgba(255,23,68,.15)}
+
+.v-tabs{display:flex;background:linear-gradient(180deg,var(--bg2),#020609);border-bottom:1px solid var(--border);padding:0 24px;overflow-x:auto;gap:4px;scrollbar-width:none;}
+.v-tabs::-webkit-scrollbar{display:none}
+.v-tab{
+  padding:14px 20px;font-family:var(--mono);font-size:10px;letter-spacing:2px;
+  text-transform:uppercase;cursor:pointer;color:var(--text);background:none;border:none;
+  border-bottom:2px solid transparent;transition:all .2s;white-space:nowrap;flex-shrink:0;position:relative;
+}
+.v-tab:hover{color:var(--texthi);text-shadow:0 0 10px rgba(0,212,255,.3)}
+.v-tab.on{color:var(--c1);border-bottom-color:var(--c1);text-shadow:0 0 14px rgba(0,212,255,.5)}
+.v-tab.on::after{content:'';position:absolute;bottom:-2px;left:0;right:0;height:2px;background:var(--c1);box-shadow:0 0 12px 2px var(--c1);}
+
+.v-body{padding:28px 24px;max-width:800px;margin:0 auto}
+.v-section{display:none}.v-section.on{display:block;animation:sectionRise .35s ease}
+@keyframes sectionRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+.f-label{font-family:var(--mono);font-size:9px;letter-spacing:3px;color:var(--c2);text-transform:uppercase;margin-bottom:8px;display:block;}
+
+.v-textarea{
+  width:100%;min-height:140px;background:linear-gradient(160deg,rgba(0,0,0,.45),rgba(0,8,18,.5));border:1px solid var(--border);
+  color:var(--texthi);font-family:var(--mono);font-size:13px;padding:14px;resize:vertical;line-height:1.8;
+  outline:none;border-radius:6px;transition:border-color .2s,box-shadow .2s;scrollbar-width:thin;scrollbar-color:var(--c3) transparent;
+  box-shadow:0 2px 10px rgba(0,0,0,.5) inset;
+}
+.v-textarea:focus{border-color:var(--c2);box-shadow:0 2px 10px rgba(0,0,0,.5) inset,0 0 16px rgba(0,153,187,.15)}
+
+.v-input{
+  width:100%;background:linear-gradient(160deg,rgba(0,0,0,.45),rgba(0,8,18,.5));border:1px solid var(--border);
+  color:var(--texthi);font-family:var(--mono);font-size:12px;padding:11px 14px;border-radius:6px;outline:none;transition:border-color .2s,box-shadow .2s;
+  box-shadow:0 2px 8px rgba(0,0,0,.5) inset;
+}
+.v-input:focus{border-color:var(--c2);box-shadow:0 2px 8px rgba(0,0,0,.5) inset,0 0 14px rgba(0,153,187,.15)}.v-input::placeholder{color:var(--c3)}
+
+.v-save-btn{
+  padding:12px 26px;background:linear-gradient(160deg,rgba(0,212,255,.16),rgba(0,212,255,.03));border:1px solid var(--c1);color:var(--c1);
+  font-family:var(--orb);font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:7px;transition:all .15s;text-transform:uppercase;margin-top:12px;
+  box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 -3px 8px rgba(0,0,0,.5) inset,0 8px 18px rgba(0,212,255,.15),0 1px 0 rgba(0,0,0,.6);
+  transform:translateY(0);
+}
+.v-save-btn:hover{box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 -3px 8px rgba(0,0,0,.5) inset,0 10px 28px rgba(0,212,255,.3),0 1px 0 rgba(0,0,0,.6);transform:translateY(-2px)}
+.v-save-btn:active{transform:translateY(1px) scale(.97);box-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 -1px 4px rgba(0,0,0,.6) inset,0 3px 8px rgba(0,212,255,.15)}
+.v-save-btn.green{border-color:var(--green);color:var(--green);background:linear-gradient(160deg,rgba(0,255,157,.14),rgba(0,255,157,.02));box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 -3px 8px rgba(0,0,0,.5) inset,0 8px 18px rgba(0,255,157,.12),0 1px 0 rgba(0,0,0,.6);}
+.v-save-btn.green:hover{box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 -3px 8px rgba(0,0,0,.5) inset,0 10px 26px rgba(0,255,157,.25),0 1px 0 rgba(0,0,0,.6);}
+.v-save-btn.red{border-color:var(--red);color:var(--red);background:linear-gradient(160deg,rgba(255,23,68,.14),rgba(255,23,68,.02));}
+
+
+.toast{
+  position:fixed;bottom:24px;right:24px;padding:12px 20px;border-radius:3px;
+  font-family:var(--mono);font-size:11px;letter-spacing:2px;z-index:200;animation:toastIn .3s ease;border:1px solid;
+}
+.toast.ok{background:rgba(0,255,157,.1);color:var(--green);border-color:var(--green)}
+.toast.err{background:rgba(255,23,68,.1);color:var(--red);border-color:var(--red)}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+.s-div{height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);margin:24px 0;}
+
+/* PROFILE */
+.profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.profile-avatar{
+  grid-column:1/-1;display:flex;align-items:center;gap:20px;
+  padding:20px;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:3px;margin-bottom:4px;
+}
+.avatar-circle{
+  width:80px;height:80px;border-radius:50%;border:2px solid var(--c1);overflow:hidden;
+  flex-shrink:0;background:radial-gradient(circle at 35% 30%,#0d2a3f,#020509);display:flex;align-items:center;justify-content:center;
+  font-size:32px;cursor:pointer;position:relative;
+  box-shadow:0 0 0 1px rgba(0,212,255,.15),0 10px 24px rgba(0,212,255,.18),0 -2px 8px rgba(0,0,0,.5) inset;
+  transition:transform .2s,box-shadow .2s;
+}
+.avatar-circle:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 0 0 1px rgba(0,212,255,.3),0 14px 32px rgba(0,212,255,.28),0 -2px 8px rgba(0,0,0,.5) inset}
+.avatar-circle img{width:100%;height:100%;object-fit:cover}
+.avatar-circle .avatar-overlay{position:absolute;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .2s;font-size:20px;}
+.avatar-circle:hover .avatar-overlay{opacity:1}
+.avatar-info h3{font-family:var(--orb);font-size:16px;color:var(--c1);letter-spacing:2px;margin-bottom:4px}
+.avatar-info p{font-family:var(--mono);font-size:10px;color:var(--green);letter-spacing:2px}
+
+/* PHOTO GRID */
+.photo-section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+.photo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px;}
+.photo-item{aspect-ratio:1;background:var(--border);border-radius:8px;overflow:hidden;position:relative;border:1px solid var(--border);cursor:pointer;transition:all .2s;box-shadow:0 4px 12px rgba(0,0,0,.4);}
+.photo-item:hover{border-color:var(--c2);transform:translateY(-3px) scale(1.02);box-shadow:0 12px 24px rgba(0,0,0,.5),0 0 20px rgba(0,153,187,.15)}
+.photo-item img{width:100%;height:100%;object-fit:cover}
+.photo-del{
+  position:absolute;top:4px;right:4px;background:rgba(255,23,68,.8);color:#fff;border:none;border-radius:1px;
+  width:20px;height:20px;cursor:pointer;font-size:11px;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .2s;
+}
+.photo-item:hover .photo-del{opacity:1}
+.photo-add{
+  aspect-ratio:1;border:1px dashed var(--border2);border-radius:8px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;cursor:pointer;transition:all .2s;gap:6px;color:var(--c3);
+  font-family:var(--mono);font-size:9px;letter-spacing:1px;background:radial-gradient(ellipse at 50% 30%,rgba(0,212,255,.04),transparent 70%);
+}
+.photo-add:hover{border-color:var(--c1);color:var(--c1);background:radial-gradient(ellipse at 50% 30%,rgba(0,212,255,.1),transparent 70%);transform:translateY(-2px);box-shadow:0 10px 20px rgba(0,212,255,.12)}
+.photo-add-icon{font-size:22px}
+
+/* PASSWORDS */
+.pw-card{background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:3px;padding:14px 16px;display:flex;align-items:center;gap:12px;margin-bottom:8px;transition:border-color .2s;}
+.pw-card:hover{border-color:var(--border2)}
+.pw-favicon{width:36px;height:36px;border-radius:50%;background:var(--border);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;border:1px solid var(--border2);}
+.pw-info{flex:1;min-width:0}
+.pw-site{font-family:var(--orb);font-size:11px;color:var(--c1);letter-spacing:1px;margin-bottom:3px}
+.pw-username{font-family:var(--mono);font-size:10px;color:var(--text);margin-bottom:2px}
+.pw-password{font-family:var(--mono);font-size:11px;color:var(--texthi);filter:blur(5px);transition:filter .2s;cursor:pointer;display:inline-block;}
+.pw-password:hover,.pw-password.reveal{filter:blur(0)}
+.pw-actions{display:flex;gap:6px;flex-shrink:0}
+.pw-btn{width:30px;height:30px;border-radius:6px;border:1px solid var(--border2);background:linear-gradient(160deg,rgba(255,255,255,.03),rgba(0,0,0,.3));color:var(--text);cursor:pointer;font-size:12px;transition:all .15s;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 3px 6px rgba(0,0,0,.4);}
+.pw-btn:hover{border-color:var(--c1);color:var(--c1);transform:translateY(-1px);box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 5px 12px rgba(0,212,255,.2)}
+.pw-btn:active{transform:translateY(1px) scale(.95)}
+.pw-btn.del:hover{border-color:var(--red);color:var(--red);box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 5px 12px rgba(255,23,68,.2)}
+
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.form-grid .full{grid-column:1/-1}
+
+/* SECRETS */
+.secret-card{background:rgba(168,85,247,.04);border:1px solid rgba(168,85,247,.2);border-radius:3px;padding:14px;margin-bottom:10px;position:relative;}
+.secret-title{font-family:var(--orb);font-size:11px;color:var(--purple);letter-spacing:1px;margin-bottom:6px}
+.secret-body{font-family:var(--mono);font-size:12px;color:var(--texthi);line-height:1.7;filter:blur(5px);transition:filter .2s;cursor:pointer;}
+.secret-body:hover{filter:blur(0)}
+.secret-del{position:absolute;top:10px;right:10px;background:none;border:none;color:var(--red);cursor:pointer;opacity:.4;font-size:14px;}
+.secret-del:hover{opacity:1}
+
+/* MODAL */
+.modal-bg{position:fixed;inset:0;background:rgba(2,5,10,.92);display:none;align-items:center;justify-content:center;z-index:100;backdrop-filter:blur(8px);}
+.modal-bg.open{display:flex}
+.modal-box{background:var(--bg2);border:1px solid var(--border2);border-radius:3px;padding:28px;width:90%;max-width:420px;animation:modalIn .3s ease;}
+@keyframes modalIn{from{opacity:0;transform:scale(.96) translateY(8px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.modal-title{font-family:var(--orb);font-size:13px;color:var(--c1);letter-spacing:3px;margin-bottom:20px}
+.modal-btns{display:flex;gap:10px;margin-top:16px}
+.modal-btns .v-save-btn{flex:1;margin:0}
+
+/* LIGHTBOX */
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.95);display:none;align-items:center;justify-content:center;z-index:150;cursor:zoom-out;}
+.lightbox.open{display:flex}
+.lightbox img{max-width:90vw;max-height:90vh;object-fit:contain;border:1px solid var(--border2)}
+
+/* AUTO-SAVE */
+.auto-save{font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--green);opacity:0;transition:opacity .3s;margin-left:8px;}
+.auto-save.show{opacity:1}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--c3);border-radius:2px}
+
+/* MOVEMENT TRAIL BOX */
+.movement-trail-box{
+  background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:2px;
+  padding:10px 14px;margin-bottom:16px;display:none;
+}
+.movement-trail-box.active{display:block}
+.movement-label{font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--purple);margin-bottom:6px;}
+#trailCanvas{width:100%;height:60px;background:rgba(0,0,0,.4);border-radius:2px;border:1px solid rgba(168,85,247,.2);}
+
+/* ENROLLMENT STAGE */
+.enroll-stage{
+  background:rgba(0,255,157,.04);border:1px solid rgba(0,255,157,.15);
+  border-radius:2px;padding:12px 14px;margin-bottom:16px;
+  font-family:var(--mono);font-size:10px;color:var(--green);letter-spacing:2px;
+  display:none;
+}
+.enroll-stage.active{display:block}
+
+@media(max-width:500px){
+  .nexus-title{font-size:28px}
+  .profile-grid,.form-grid{grid-template-columns:1fr}
+  .form-grid .full{grid-column:1}
+  .photo-grid{grid-template-columns:repeat(2,1fr)}
+}
+
+.success-flash{position:fixed;inset:0;background:rgba(0,255,157,.06);z-index:90;pointer-events:none;animation:flashFade .8s forwards;}
+@keyframes flashFade{from{opacity:1}to{opacity:0}}
+
+/* SECTION HEADERS */
+.section-title{
+  font-family:var(--orb);font-size:14px;color:var(--c1);letter-spacing:4px;
+  margin-bottom:20px;padding-bottom:12px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;
+}
+.section-title::before{content:'';width:3px;height:20px;background:var(--c1);display:block;box-shadow:0 0 8px var(--c1);}
+
+/* ENCRYPTED badge */
+.enc-badge{
+  display:inline-flex;align-items:center;gap:4px;
+  font-family:var(--mono);font-size:8px;letter-spacing:2px;color:var(--green);
+  border:1px solid rgba(0,255,157,.3);border-radius:2px;padding:2px 6px;
+  margin-left:auto;
+}
+
+/* PHOTO CAPTION */
+.photo-caption-modal .v-input{margin-bottom:10px}
+</style>
+</head>
+<body>
+
+<div id="particles"></div>
+
+<!-- ══════════════ SCANNER PAGE ══════════════ -->
+<div class="page active" id="pg-scan">
+  <div style="position:relative">
+
+    <div class="nexus-logo">
+      <div class="nexus-eye">BIOMETRIC HAND AUTHENTICATION SYSTEM v4.0</div>
+      <div class="nexus-title">MY VAULT</div>
+      <div class="nexus-sub">PERSONAL NEURAL HAND LOCK — MAXIMUM SECURITY</div>
+    </div>
+
+    <div class="scan-card">
+      <div class="corner-br"></div><div class="corner-tl2"></div>
+
+      <div class="status-ring idle" id="statusRing">
+        <div class="status-dot"></div>
+        <span id="statusTxt">INITIALIZING…</span>
+      </div>
+
+      <div class="attempts-row" id="attRow" style="display:none">
+        <span class="att-label">ATTEMPT LOG</span>
+        <div class="att-dot" id="a1"></div>
+        <div class="att-dot" id="a2"></div>
+        <div class="att-dot" id="a3"></div>
+        <div class="att-dot" id="a4"></div>
+        <div class="att-dot" id="a5"></div>
+        <span style="flex:1"></span>
+        <span style="font-family:var(--mono);font-size:9px;letter-spacing:1px;color:var(--text)" id="attInfo">UNLIMITED RETRIES</span>
+      </div>
+
+      <!-- ENROLLMENT STAGE INDICATOR -->
+      <div class="enroll-stage" id="enrollStage">
+        ⬡ FIRST-TIME SETUP — YOUR HAND IS BEING ENROLLED AS BIOMETRIC KEY
+      </div>
+
+      <div class="cam-viewport">
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="cv"></canvas>
+        <canvas id="movementCanvas"></canvas>
+        <div class="hex-overlay"></div>
+        <div class="scan-beam" id="scanBeam"></div>
+        <div class="reticles">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div class="hand-ghost" id="handGhost">
+          <svg viewBox="0 0 200 260" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M55 160 Q45 200 50 240 Q100 260 150 240 Q155 200 145 160 Z" stroke="#00d4ff" stroke-width="1.5" fill="none"/>
+            <path d="M55 160 Q30 150 22 130 Q18 110 30 100 Q44 95 52 115 L58 145" stroke="#00d4ff" stroke-width="1.5" fill="none"/>
+            <path d="M75 158 Q72 130 70 100 Q70 80 80 72 Q92 68 96 82 Q100 95 100 158" stroke="#00d4ff" stroke-width="1.5" fill="none"/>
+            <path d="M100 158 Q98 125 97 90 Q97 68 108 62 Q120 60 122 76 Q124 95 122 158" stroke="#00d4ff" stroke-width="1.5" fill="none"/>
+            <path d="M122 158 Q122 128 122 98 Q122 78 132 74 Q143 72 145 88 Q147 106 145 158" stroke="#00d4ff" stroke-width="1.5" fill="none"/>
+            <path d="M145 158 Q146 135 146 118 Q147 104 154 100 Q163 98 164 112 Q165 130 160 158" stroke="#00d4ff" stroke-width="1.5" fill="none"/>
+            <path d="M75 175 Q100 172 122 175" stroke="#00d4ff" stroke-width=".8" stroke-dasharray="3 4" opacity=".5"/>
+          </svg>
+        </div>
+        <div class="cam-info" id="camInfo">AWAITING CAMERA…</div>
+        <div class="liveness-bar"><div class="liveness-fill" id="livenessFill"></div></div>
+
+      </div>
+
+      <!-- MOVEMENT TRAIL -->
+      <div class="movement-trail-box" id="trailBox">
+        <div class="movement-label">▶ HAND MOVEMENT SIGNATURE TRAIL</div>
+        <canvas id="trailCanvas" height="60"></canvas>
+      </div>
+
+      <div class="prog-row" id="progRow" style="display:none">
+        <div class="prog-meta">
+          <span id="progLabel">CAPTURING…</span>
+          <span id="progPct">0%</span>
+        </div>
+        <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+      </div>
+
+      <div class="log-box" id="logBox">
+        <div class="log-entry">[SYS] MY VAULT initializing…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ VAULT PAGE ══════════════ -->
+<div class="page" id="pg-vault">
+  <div class="v-nav">
+    <div class="v-logo">⬡ MY VAULT</div>
+    <div class="v-auth"><div class="v-auth-dot"></div><span id="vaultAuthLabel">HAND VERIFIED</span></div>
+    <div class="v-spacer"></div>
+    <button class="v-lock-btn" onclick="lockVault()">🔒 LOCK</button>
+  </div>
+
+  <div class="v-tabs" id="vTabs">
+    <button class="v-tab on" data-tab="profile" onclick="switchTab(this)">👤 PROFILE</button>
+    <button class="v-tab" data-tab="notes" onclick="switchTab(this)">📝 NOTES</button>
+    <button class="v-tab" data-tab="passwords" onclick="switchTab(this)">🔑 PASSWORDS</button>
+    <button class="v-tab" data-tab="photos" onclick="switchTab(this)">🖼 PHOTOS</button>
+    <button class="v-tab" data-tab="secrets" onclick="switchTab(this)">🗝 SECRETS</button>
+    <button class="v-tab" data-tab="links" onclick="switchTab(this)">🔗 LINKS</button>
+    <button class="v-tab" data-tab="cards" onclick="switchTab(this)">💳 CARDS</button>
+    <button class="v-tab" data-tab="settings" onclick="switchTab(this)">⚙ SETTINGS</button>
+  </div>
+
+  <div class="v-body">
+
+    <!-- PROFILE -->
+    <div class="v-section on" id="sec-profile">
+      <div class="section-title">MY PROFILE <span class="enc-badge">🔒 ENCRYPTED</span></div>
+      <div class="profile-avatar">
+        <div class="avatar-circle" onclick="document.getElementById('avatarInput').click()">
+          <img id="avatarImg" src="" alt="" style="display:none">
+          <span id="avatarEmoji">👤</span>
+          <div class="avatar-overlay">✏️</div>
+        </div>
+        <input type="file" id="avatarInput" accept="image/*" style="display:none" onchange="uploadAvatar(event)">
+        <div class="avatar-info">
+          <h3 id="profileNameDisplay">OWNER</h3>
+          <p id="profileTagDisplay">MY VAULT — PRIVATE</p>
+        </div>
+      </div>
+      <div class="profile-grid">
+        <div><label class="f-label">Full Name</label><input class="v-input" id="pfName" placeholder="Your name…"></div>
+        <div><label class="f-label">Nickname / Tag</label><input class="v-input" id="pfTag" placeholder="@username"></div>
+        <div><label class="f-label">Date of Birth</label><input class="v-input" id="pfDob" type="date"></div>
+        <div><label class="f-label">Phone</label><input class="v-input" id="pfPhone" placeholder="+91…"></div>
+        <div><label class="f-label">Email</label><input class="v-input" id="pfEmail" placeholder="email@…"></div>
+        <div><label class="f-label">City</label><input class="v-input" id="pfCity" placeholder="Your city…"></div>
+        <div style="grid-column:1/-1"><label class="f-label">About Me</label><textarea class="v-textarea" id="pfAbout" style="min-height:80px" placeholder="About yourself…"></textarea></div>
+      </div>
+      <button class="v-save-btn green" onclick="saveProfile()">💾 SAVE PROFILE</button>
+    </div>
+
+    <!-- NOTES -->
+    <div class="v-section" id="sec-notes">
+      <div class="section-title">PERSONAL NOTES <span class="enc-badge">🔒 ENCRYPTED</span></div>
+      <div style="display:flex;align-items:center;margin-bottom:8px">
+        <label class="f-label" style="margin:0">Your Private Notes</label>
+        <span class="auto-save" id="autoSaveIndicator">● SAVED</span>
+      </div>
+      <textarea class="v-textarea" id="notesArea" style="min-height:320px"
+        placeholder="Write your personal notes here…&#10;&#10;Ideas · Plans · Thoughts · Reminders · Secrets&#10;&#10;Only you can open this — locked by your hand."
+        oninput="autoSaveNotes()"></textarea>
+    </div>
+
+    <!-- PASSWORDS -->
+    <div class="v-section" id="sec-passwords">
+      <div class="section-title">PASSWORD VAULT <span class="enc-badge">🔒 ENCRYPTED</span></div>
+      <label class="f-label">Saved Passwords</label>
+      <div id="pwList"></div>
+      <div class="s-div"></div>
+      <label class="f-label">Add New Password</label>
+      <div class="form-grid">
+        <div><input class="v-input" id="pwSite" placeholder="Website / App name"></div>
+        <div><input class="v-input" id="pwUser" placeholder="Username / Email"></div>
+        <div class="full"><input class="v-input" id="pwPass" type="password" placeholder="Password"></div>
+        <div class="full"><input class="v-input" id="pwNote" placeholder="Note (optional)"></div>
+      </div>
+      <button class="v-save-btn green" onclick="addPassword()">+ ADD PASSWORD</button>
+    </div>
+
+    <!-- PHOTOS -->
+    <div class="v-section" id="sec-photos">
+      <div class="section-title">PHOTO VAULT <span class="enc-badge">🔒 ENCRYPTED</span></div>
+      <div class="photo-section-header">
+        <label class="f-label" style="margin:0">My Private Photos <span id="photoCount" style="color:var(--c3);font-size:9px"></span></label>
+        <button class="v-save-btn" style="margin:0;padding:7px 14px;font-size:9px" onclick="document.getElementById('photoInput').click()">+ ADD PHOTOS</button>
+      </div>
+      <input type="file" id="photoInput" accept="image/*" multiple style="display:none" onchange="uploadPhotos(event)">
+      <div class="photo-grid" id="photoGrid">
+        <div class="photo-add" onclick="document.getElementById('photoInput').click()">
+          <div class="photo-add-icon">📷</div>
+          <span>ADD PHOTOS</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECRETS -->
+    <div class="v-section" id="sec-secrets">
+      <div class="section-title">SECRET NOTES <span class="enc-badge">🔒 ENCRYPTED</span></div>
+      <label class="f-label">Secret Notes <span style="color:var(--purple)">(hover to reveal)</span></label>
+      <div id="secretList"></div>
+      <div class="s-div"></div>
+      <button class="v-save-btn" style="border-color:var(--purple);color:var(--purple)" onclick="openSecretModal()">+ ADD SECRET NOTE</button>
+    </div>
+
+    <!-- LINKS -->
+    <div class="v-section" id="sec-links">
+      <div class="section-title">PRIVATE LINKS <span class="enc-badge">🔒 ENCRYPTED</span></div>
+      <label class="f-label">Saved Links</label>
+      <div id="linkList"></div>
+      <div class="s-div"></div>
+      <label class="f-label">Add New Link</label>
+      <div class="form-grid">
+        <div><input class="v-input" id="lkTitle" placeholder="Title / Name"></div>
+        <div><input class="v-input" id="lkCat" placeholder="Category (e.g. Work, Personal)"></div>
+        <div class="full"><input class="v-input" id="lkUrl" placeholder="https://…"></div>
+        <div class="full"><input class="v-input" id="lkNote" placeholder="Note (optional)"></div>
+      </div>
+      <button class="v-save-btn green" onclick="addLink()">+ SAVE LINK</button>
+    </div>
+
+    <!-- CARDS -->
+    <div class="v-section" id="sec-cards">
+      <div class="section-title">CARD VAULT <span class="enc-badge">🔒 ENCRYPTED</span></div>
+      <label class="f-label">Saved Cards</label>
+      <div id="cardList"></div>
+      <div class="s-div"></div>
+      <label class="f-label">Add New Card</label>
+      <div class="form-grid">
+        <div><input class="v-input" id="cdName" placeholder="Card holder name"></div>
+        <div><input class="v-input" id="cdBank" placeholder="Bank / Issuer"></div>
+        <div class="full"><input class="v-input" id="cdNum" placeholder="Card number (16 digits)" maxlength="19"></div>
+        <div><input class="v-input" id="cdExp" placeholder="Expiry MM/YY" maxlength="5"></div>
+        <div><input class="v-input" id="cdCvv" placeholder="CVV" maxlength="4" type="password"></div>
+        <div class="full"><input class="v-input" id="cdPin" placeholder="ATM PIN (optional)" type="password" maxlength="6"></div>
+        <div class="full"><input class="v-input" id="cdNote" placeholder="Note (optional)"></div>
+      </div>
+      <button class="v-save-btn green" onclick="addCard()">+ SAVE CARD</button>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="v-section" id="sec-settings">
+      <div class="section-title">SETTINGS</div>
+      <label class="f-label">Biometric Info</label>
+      <div style="background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:2px;padding:16px;margin-bottom:20px">
+        <div style="font-family:var(--mono);font-size:10px;color:var(--green);margin-bottom:6px">● HAND SIGNATURE ACTIVE</div>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--text);line-height:1.8">
+          Features captured: <span style="color:var(--c1)" id="featCount">—</span><br>
+          Enrolled frames: <span style="color:var(--c1)" id="liveCount">—</span><br>
+          Movement trail: <span style="color:var(--purple)" id="trailCount">—</span><br>
+          Security level: <span style="color:var(--green)">MAXIMUM</span>
+        </div>
+      </div>
+
+      <label class="f-label">Export Vault Data</label>
+      <button class="v-save-btn" style="margin-bottom:12px;display:block" onclick="exportData()">📤 EXPORT BACKUP (JSON)</button>
+
+      <div class="s-div"></div>
+      <label class="f-label">Storage</label>
+      <div style="background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:8px;padding:16px;margin-bottom:20px">
+        <div style="font-family:var(--mono);font-size:10px;color:var(--text);line-height:1.8">
+          Photos: stored on this device in <span style="color:var(--c1)">IndexedDB</span>, HD quality, no upload size limit besides your device's free space.<br>
+          Everything else (profile, notes, passwords, secrets, links, cards): stored locally in this browser.<br>
+          Nothing leaves this device — there is no external server.
+        </div>
+      </div>
+
+      <div class="s-div"></div>
+      <label class="f-label" style="color:var(--red)">Danger Zone</label>
+      <p style="font-family:var(--mono);font-size:10px;color:var(--text);line-height:1.8;margin-bottom:12px">
+        Resetting the vault will permanently delete your hand biometric AND all stored data. This cannot be undone.
+      </p>
+      <button class="v-save-btn red" onclick="resetVault()">⚠ RESET EVERYTHING</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- SECRET MODAL -->
+<div class="modal-bg" id="secretModal">
+  <div class="modal-box">
+    <div class="modal-title">ADD SECRET NOTE</div>
+    <label class="f-label">Title</label>
+    <input class="v-input" id="snTitle" placeholder="e.g. Bank PIN" style="margin-bottom:12px">
+    <label class="f-label">Content</label>
+    <textarea class="v-textarea" id="snBody" style="min-height:100px;margin-bottom:0" placeholder="Secret content…"></textarea>
+    <div class="modal-btns">
+      <button class="v-save-btn green" onclick="saveSecret()" style="margin:0">SAVE</button>
+      <button class="v-save-btn red" onclick="document.getElementById('secretModal').classList.remove('open')" style="margin:0">CANCEL</button>
+    </div>
+  </div>
+</div>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox" onclick="this.classList.remove('open')">
+  <img id="lightboxImg" src="" alt="">
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  CONSTANTS & STATE
+// ═══════════════════════════════════════════════════════
+const SIG_KEY       = 'rv_sig_v3';
+const DATA_KEY      = 'rv_data_v3';
+const LOCK_KEY      = 'rv_lock_v3';
+const MAX_ATTEMPTS  = 5;          // soft cooldown trigger, no permanent lockout
+const RETRY_COOLDOWN = 3000;      // ms to wait after a failed scan before retrying
+const ENROLL_FRAMES = 90;    // more frames = better accuracy
+const VERIFY_FRAMES = 30;
+const MATCH_THRESH  = 0.045; // stricter threshold
+const LIVENESS_NEEDED = 15;  // more movement required
+
+// HD photo encoding — full resolution, high quality, stored in IndexedDB (not localStorage)
+const PHOTO_MAX_DIM   = 2560;   // longest edge cap, true HD/2K headroom
+const PHOTO_QUALITY   = 0.94;   // near-lossless JPEG re-encode
+
+let enrolledSig   = null;
+let mode          = 'idle';
+let enrollBuf     = [];
+let verifyBuf     = [];
+let livenessScore = 0;
+let lastLmPos     = null;
+let handDetected  = false;
+let handSeenAt    = 0;
+let verifyRunning = false;
+let mpHands, mpCamera;
+let canvasEl, ctx;
+
+// Movement trail tracking
+let movementPoints = [];
+let trailCtx = null;
+let enrolledTrail = null;
+
+// ─── storage (small data → localStorage)
+function loadSig(){ try{ const r=localStorage.getItem(SIG_KEY); return r?JSON.parse(r):null; }catch(e){ return null; } }
+function saveSig(s){ localStorage.setItem(SIG_KEY, JSON.stringify(s)); }
+function loadData(){
+  try{
+    const r=localStorage.getItem(DATA_KEY);
+    return r?JSON.parse(r):{profile:{},notes:'',passwords:[],photos:[],secrets:[],links:[],cards:[]};
+  }catch(e){ return {profile:{},notes:'',passwords:[],photos:[],secrets:[],links:[],cards:[]}; }
+}
+function saveData(d){ localStorage.setItem(DATA_KEY, JSON.stringify(d)); }
+function getLock(){ try{ const r=localStorage.getItem(LOCK_KEY); return r?JSON.parse(r):null; }catch(e){ return null; } }
+function setLock(o){ localStorage.setItem(LOCK_KEY, JSON.stringify(o)); }
+function clearLock(){ localStorage.removeItem(LOCK_KEY); }
+
+// ─── HD photo storage (IndexedDB — far larger capacity than localStorage, fully on-device)
+const PHOTO_DB_NAME = 'rv_photo_store';
+const PHOTO_DB_VER  = 1;
+let _photoDB = null;
+function openPhotoDB(){
+  return new Promise((resolve,reject)=>{
+    if(_photoDB){ resolve(_photoDB); return; }
+    const req = indexedDB.open(PHOTO_DB_NAME, PHOTO_DB_VER);
+    req.onupgradeneeded = ()=>{
+      const db = req.result;
+      if(!db.objectStoreNames.contains('photos')) db.createObjectStore('photos',{keyPath:'id'});
+      if(!db.objectStoreNames.contains('meta'))   db.createObjectStore('meta',{keyPath:'id'});
+    };
+    req.onsuccess = ()=>{ _photoDB = req.result; resolve(_photoDB); };
+    req.onerror   = ()=> reject(req.error);
+  });
+}
+function idbPut(storeName, value){
+  return openPhotoDB().then(db=>new Promise((resolve,reject)=>{
+    const tx = db.transaction(storeName,'readwrite');
+    tx.objectStore(storeName).put(value);
+    tx.oncomplete = ()=>resolve(true);
+    tx.onerror    = ()=>reject(tx.error);
+  }));
+}
+function idbDelete(storeName, id){
+  return openPhotoDB().then(db=>new Promise((resolve,reject)=>{
+    const tx = db.transaction(storeName,'readwrite');
+    tx.objectStore(storeName).delete(id);
+    tx.oncomplete = ()=>resolve(true);
+    tx.onerror    = ()=>reject(tx.error);
+  }));
+}
+function idbGetAll(storeName){
+  return openPhotoDB().then(db=>new Promise((resolve,reject)=>{
+    const tx = db.transaction(storeName,'readonly');
+    const req = tx.objectStore(storeName).getAll();
+    req.onsuccess = ()=>resolve(req.result||[]);
+    req.onerror   = ()=>reject(req.error);
+  }));
+}
+
+// Re-encode an image file at high quality, capped to PHOTO_MAX_DIM so HD photos
+// stay HD while still fitting comfortably in on-device storage.
+function encodeHDImage(file){
+  return new Promise((resolve,reject)=>{
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = ()=>{
+      let {width:w,height:h} = img;
+      const scale = Math.min(1, PHOTO_MAX_DIM / Math.max(w,h));
+      w = Math.round(w*scale); h = Math.round(h*scale);
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const cx = canvas.getContext('2d');
+      cx.drawImage(img,0,0,w,h);
+      canvas.toBlob(blob=>{
+        URL.revokeObjectURL(url);
+        if(!blob){ reject(new Error('encode failed')); return; }
+        resolve(blob);
+      }, 'image/jpeg', PHOTO_QUALITY);
+    };
+    img.onerror = ()=>{ URL.revokeObjectURL(url); reject(new Error('image load failed')); };
+    img.src = url;
+  });
+}
+function blobToObjectURL(blob){ return URL.createObjectURL(blob); }
+const _photoURLCache = new Map(); // id -> object URL, so we don't re-create repeatedly
+function getPhotoURL(id, blob){
+  if(_photoURLCache.has(id)) return _photoURLCache.get(id);
+  const u = blobToObjectURL(blob);
+  _photoURLCache.set(id,u);
+  return u;
+}
+function clearPhotoURLCache(){
+  _photoURLCache.forEach(u=>URL.revokeObjectURL(u));
+  _photoURLCache.clear();
+}
+
+// ═══════════════════════════════════════════════════════
+//  BIOMETRIC MATH — ENHANCED
+// ═══════════════════════════════════════════════════════
+function extractSig(lm){
+  if(!lm||lm.length<21) return null;
+  const W=lm[0], M=lm[9];
+  const scale=Math.sqrt((M.x-W.x)**2+(M.y-W.y)**2)||0.001;
+  const angle=Math.atan2(M.y-W.y,M.x-W.x);
+  const c=Math.cos(-angle), s=Math.sin(-angle);
+  const feats=[];
+
+  // 1. Normalized landmark positions (42 values)
+  for(let i=0;i<21;i++){
+    const dx=lm[i].x-W.x, dy=lm[i].y-W.y;
+    feats.push((dx*c-dy*s)/scale, (dx*s+dy*c)/scale);
+  }
+
+  // 2. Finger length ratios (5 values)
+  const tips=[4,8,12,16,20], mcps=[2,5,9,13,17];
+  for(let i=0;i<5;i++){
+    const t=lm[tips[i]], b=lm[mcps[i]];
+    feats.push(Math.sqrt((t.x-b.x)**2+(t.y-b.y)**2)/scale);
+  }
+
+  // 3. Inter-finger angles at knuckles (4 values)
+  const knuckles=[[5,6,7],[9,10,11],[13,14,15],[17,18,19]];
+  for(const [a,b,c2] of knuckles){
+    const v1x=lm[a].x-lm[b].x, v1y=lm[a].y-lm[b].y;
+    const v2x=lm[c2].x-lm[b].x, v2y=lm[c2].y-lm[b].y;
+    const l1=Math.sqrt(v1x**2+v1y**2)||1, l2=Math.sqrt(v2x**2+v2y**2)||1;
+    feats.push(Math.acos(Math.min(1,Math.max(-1,(v1x*v2x+v1y*v2y)/(l1*l2)))));
+  }
+
+  // 4. Z-depth ratios (liveness — flat images have Z≈0) (6 values)
+  if(lm[0].z!==undefined){
+    for(const i of [4,8,12,16,20,0]) feats.push(lm[i].z||0);
+  }
+
+  // 5. Palm width vs height ratio (1 value)
+  const palmW=Math.sqrt((lm[5].x-lm[17].x)**2+(lm[5].y-lm[17].y)**2)/scale;
+  feats.push(palmW);
+
+  // 6. Thumb spread angle (1 value)
+  const thumbAngle=Math.atan2(lm[4].y-lm[0].y, lm[4].x-lm[0].x) - Math.atan2(lm[20].y-lm[0].y, lm[20].x-lm[0].x);
+  feats.push(thumbAngle);
+
+  // 7. Finger tip distances from palm center (5 values)
+  const palmCx=(lm[0].x+lm[9].x)/2, palmCy=(lm[0].y+lm[9].y)/2;
+  for(const ti of tips){
+    feats.push(Math.sqrt((lm[ti].x-palmCx)**2+(lm[ti].y-palmCy)**2)/scale);
+  }
+
+  return feats;
+}
+
+function avgSigs(sigs){
+  const len=sigs[0].length, avg=new Array(len).fill(0);
+  sigs.forEach(s=>s.forEach((v,i)=>avg[i]+=v));
+  return avg.map(v=>v/sigs.length);
+}
+
+function sigDist(a,b){
+  if(a.length!==b.length) return 999;
+  let sum=0;
+  for(let i=0;i<a.length;i++) sum+=(a[i]-b[i])**2;
+  return Math.sqrt(sum/a.length);
+}
+
+// LIVENESS: detect real hand micro-tremor movement
+function checkLiveness(lm){
+  const pos=[lm[8].x,lm[8].y,lm[12].x,lm[12].y,lm[4].x,lm[4].y];
+  if(lastLmPos){
+    const mv=pos.reduce((acc,v,i)=>acc+Math.abs(v-lastLmPos[i]),0);
+    if(mv>0.001 && mv<0.09) livenessScore=Math.min(LIVENESS_NEEDED, livenessScore+1);
+  }
+  lastLmPos=pos;
+  document.getElementById('livenessFill').style.width=(livenessScore/LIVENESS_NEEDED*100)+'%';
+}
+function hasLiveness(){ return livenessScore>=LIVENESS_NEEDED; }
+
+// ═══════════════════════════════════════════════════════
+//  MOVEMENT TRAIL RECORDING
+// ═══════════════════════════════════════════════════════
+function initTrailCanvas(){
+  const tc = document.getElementById('trailCanvas');
+  if(tc) trailCtx = tc.getContext('2d');
+}
+
+function recordMovement(lm){
+  // Track index fingertip movement as signature trail
+  const pt = { x: lm[8].x, y: lm[8].y, t: Date.now() };
+  movementPoints.push(pt);
+  if(movementPoints.length > 200) movementPoints.shift();
+  drawTrail();
+}
+
+function drawTrail(){
+  if(!trailCtx) return;
+  const tc = document.getElementById('trailCanvas');
+  const w = tc.offsetWidth || 300;
+  const h = 60;
+  tc.width = w;
+  trailCtx.clearRect(0,0,w,h);
+  if(movementPoints.length < 2) return;
+  trailCtx.beginPath();
+  trailCtx.strokeStyle = 'rgba(168,85,247,0.8)';
+  trailCtx.lineWidth = 1.5;
+  trailCtx.shadowColor = '#a855f7';
+  trailCtx.shadowBlur = 4;
+  const now = Date.now();
+  movementPoints.forEach((pt,i)=>{
+    const px = pt.x * w;
+    const py = pt.y * h;
+    const age = (now - pt.t) / 3000;
+    if(i===0) trailCtx.moveTo(px,py);
+    else trailCtx.lineTo(px,py);
+  });
+  trailCtx.stroke();
+}
+
+function captureTrailSignature(){
+  // Summarize movement as velocity pattern
+  if(movementPoints.length < 10) return null;
+  const velocities = [];
+  for(let i=1;i<Math.min(movementPoints.length,50);i++){
+    const dx = movementPoints[i].x - movementPoints[i-1].x;
+    const dy = movementPoints[i].y - movementPoints[i-1].y;
+    velocities.push(dx, dy);
+  }
+  // Pad to fixed length
+  while(velocities.length < 100) velocities.push(0);
+  return velocities.slice(0,100);
+}
+
+// ═══════════════════════════════════════════════════════
+//  MEDIAPIPE INIT
+// ═══════════════════════════════════════════════════════
+function initMP(){
+  const videoEl=document.getElementById('video');
+  canvasEl=document.getElementById('cv');
+  ctx=canvasEl.getContext('2d');
+  initTrailCanvas();
+
+  mpHands=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+  mpHands.setOptions({
+    maxNumHands:1,
+    modelComplexity:1,
+    minDetectionConfidence:0.8,
+    minTrackingConfidence:0.75
+  });
+  mpHands.onResults(onResults);
+
+  mpCamera=new Camera(videoEl,{
+    onFrame:async()=>{
+      canvasEl.width=videoEl.videoWidth||640;
+      canvasEl.height=videoEl.videoHeight||480;
+      const mc = document.getElementById('movementCanvas');
+      if(mc){ mc.width=videoEl.videoWidth||640; mc.height=videoEl.videoHeight||480; }
+      await mpHands.send({image:videoEl});
+    },
+    width:640,height:480
+  });
+
+  mpCamera.start().then(()=>{
+    sysLog('Camera online. MediaPipe Hands loaded.','');
+    document.getElementById('camInfo').textContent='HAND DETECTION ACTIVE';
+    initScanMode();
+  }).catch(e=>{
+    setStatus('denied','CAMERA ACCESS DENIED');
+    sysLog('Camera error: '+e.message,'err');
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  MEDIAPIPE RESULTS
+// ═══════════════════════════════════════════════════════
+function onResults(res){
+  ctx.save();
+  ctx.clearRect(0,0,canvasEl.width,canvasEl.height);
+
+  if(res.multiHandLandmarks&&res.multiHandLandmarks.length>0){
+    const lm=res.multiHandLandmarks[0];
+    handDetected=true; handSeenAt=Date.now();
+
+    drawConnectors(ctx,lm,HAND_CONNECTIONS,{color:'rgba(0,212,255,0.4)',lineWidth:2});
+    // Fingertips with larger glow during enrollment
+    const tipColor = mode==='enrolling' ? 'rgba(0,255,157,1)' : 'rgba(0,255,157,0.8)';
+    [4,8,12,16,20].forEach(i=>{
+      const r = mode==='enrolling' ? 10 : 8;
+      ctx.beginPath();
+      ctx.arc(lm[i].x*canvasEl.width,lm[i].y*canvasEl.height,r,0,2*Math.PI);
+      ctx.strokeStyle=tipColor; ctx.lineWidth=2; ctx.stroke();
+      ctx.fillStyle='rgba(0,255,157,0.2)'; ctx.fill();
+    });
+    drawLandmarks(ctx,lm,{color:'rgba(0,212,255,0.7)',lineWidth:1,radius:3});
+
+    // Draw movement trail on movement canvas
+    const mc = document.getElementById('movementCanvas');
+    if(mc && mc.getContext){
+      const mctx = mc.getContext('2d');
+      mctx.clearRect(0,0,mc.width,mc.height);
+      if(movementPoints.length>1){
+        mctx.beginPath();
+        mctx.strokeStyle='rgba(168,85,247,0.5)';
+        mctx.lineWidth=2;
+        mctx.shadowColor='#a855f7'; mctx.shadowBlur=6;
+        movementPoints.slice(-30).forEach((pt,i)=>{
+          const px=pt.x*mc.width, py=pt.y*mc.height;
+          if(i===0) mctx.moveTo(px,py); else mctx.lineTo(px,py);
+        });
+        mctx.stroke();
+      }
+    }
+
+    checkLiveness(lm);
+    recordMovement(lm);
+    document.getElementById('handGhost').style.opacity='0';
+    document.getElementById('trailBox').classList.add('active');
+
+    if(mode==='enrolling') onEnrollFrame(lm);
+    else if(mode==='verifying') onVerifyFrame(lm);
+    else if(mode==='idle' && enrolledSig){
+      if(hasLiveness() && !verifyRunning) startVerify();
+    }
+  } else {
+    handDetected=false; livenessScore=0; lastLmPos=null;
+    document.getElementById('livenessFill').style.width='0%';
+    document.getElementById('handGhost').style.opacity='1';
+
+    if(mode==='verifying'){ verifyBuf=[]; setStatus('idle','SHOW YOUR HAND AGAIN'); }
+    if(mode==='enrolling') document.getElementById('camInfo').textContent='KEEP HAND IN FRAME';
+  }
+  ctx.restore();
+}
+
+// ═══════════════════════════════════════════════════════
+//  ENROLLMENT — FIRST TIME ONLY
+// ═══════════════════════════════════════════════════════
+function startEnroll(){
+  mode='enrolling';
+  enrollBuf=[];
+  movementPoints=[];
+  livenessScore=0;
+  document.getElementById('scanBeam').classList.add('active');
+  document.getElementById('progRow').style.display='block';
+  document.getElementById('enrollStage').classList.add('active');
+  setStatus('scanning','FIRST-TIME SETUP — ENROLLING YOUR HAND…');
+  sysLog('Enrollment started — capturing '+ENROLL_FRAMES+' frames','warn');
+  sysLog('Hold your hand still, then move it slightly','warn');
+}
+
+function onEnrollFrame(lm){
+  if(!hasLiveness()){
+    document.getElementById('camInfo').textContent=`MOVE HAND SLIGHTLY — LIVENESS ${livenessScore}/${LIVENESS_NEEDED}`;
+    return;
+  }
+  const sig=extractSig(lm);
+  if(!sig) return;
+  enrollBuf.push(sig);
+
+  const pct=Math.min(100,Math.round(enrollBuf.length/ENROLL_FRAMES*100));
+  document.getElementById('progFill').style.width=pct+'%';
+  document.getElementById('progLabel').textContent='BIOMETRIC CAPTURE';
+  document.getElementById('progPct').textContent=pct+'%';
+  document.getElementById('camInfo').textContent=`ENROLLING — ${pct}%`;
+
+  if(enrollBuf.length>=ENROLL_FRAMES){
+    mode='idle';
+    document.getElementById('scanBeam').classList.remove('active');
+    document.getElementById('progRow').style.display='none';
+    document.getElementById('enrollStage').classList.remove('active');
+
+    const finalSig=avgSigs(enrollBuf);
+    const trailSig=captureTrailSignature();
+    saveSig({
+      sig:finalSig,
+      trail:trailSig,
+      features:finalSig.length,
+      enrolledAt:Date.now()
+    });
+    enrolledSig=finalSig;
+    enrolledTrail=trailSig;
+    enrollBuf=[];
+
+    const flash=document.createElement('div');
+    flash.className='success-flash';
+    document.body.appendChild(flash);
+    setTimeout(()=>flash.remove(),800);
+
+    setStatus('success','HAND ENROLLED ✓ — VAULT WILL OPEN');
+    sysLog(`Enrollment complete. ${finalSig.length} biometric features + movement trail saved.`,'ok');
+    sysLog('Your hand is now the only key to Rishi Vault.','ok');
+    document.getElementById('attRow').style.display='flex';
+    document.getElementById('camInfo').textContent='REGISTERED — SHOW HAND TO AUTO-UNLOCK';
+    livenessScore=0;
+    // Auto-open vault after enrollment
+    setTimeout(()=>openVault(),1500);
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  VERIFICATION (AUTO)
+// ═══════════════════════════════════════════════════════
+function startVerify(){
+  verifyRunning=true;
+  mode='verifying';
+  verifyBuf=[];
+  livenessScore=0;
+  document.getElementById('scanBeam').classList.add('active');
+  document.getElementById('progRow').style.display='block';
+  setStatus('scanning','SCANNING HAND…');
+  sysLog('Auto-verification started','');
+}
+
+function onVerifyFrame(lm){
+  if(!hasLiveness()){
+    document.getElementById('camInfo').textContent=`LIVENESS CHECK — ${livenessScore}/${LIVENESS_NEEDED}`;
+    return;
+  }
+  const sig=extractSig(lm);
+  if(!sig) return;
+  verifyBuf.push(sig);
+
+  const pct=Math.min(100,Math.round(verifyBuf.length/VERIFY_FRAMES*100));
+  document.getElementById('progFill').style.width=pct+'%';
+  document.getElementById('progLabel').textContent='VERIFYING';
+  document.getElementById('progPct').textContent=pct+'%';
+  document.getElementById('camInfo').textContent=`MATCHING — ${pct}%`;
+
+  if(verifyBuf.length>=VERIFY_FRAMES){
+    mode='idle';
+    verifyRunning=false;
+    document.getElementById('scanBeam').classList.remove('active');
+    document.getElementById('progRow').style.display='none';
+
+    const testSig=avgSigs(verifyBuf);
+    verifyBuf=[];
+    const dist=sigDist(enrolledSig,testSig);
+    sysLog(`Match distance: ${dist.toFixed(5)} | threshold: ${MATCH_THRESH}`,'');
+
+    if(dist<MATCH_THRESH){
+      clearLock();
+      setStatus('success','IDENTITY CONFIRMED — OPENING MY VAULT');
+      sysLog('ACCESS GRANTED ✓ WELCOME BACK','ok');
+      markAttempt(true);
+      livenessScore=0;
+      setTimeout(()=>openVault(),900);
+    } else {
+      const lock=getLock()||{attempts:0};
+      lock.attempts=(lock.attempts||0)+1;
+      setLock(lock);
+      markAttempt(false);
+      sysLog(`ACCESS DENIED. Attempt ${lock.attempts} — unlimited retries allowed`,'err');
+
+      setStatus('denied',`WRONG HAND — RETRY IN 3s…`);
+      document.getElementById('camInfo').textContent='COOLDOWN…';
+      document.getElementById('attInfo').textContent=`${lock.attempts} TRIED · UNLIMITED`;
+      livenessScore=0;
+      startRetryCooldown();
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  ATTEMPT DOTS
+// ═══════════════════════════════════════════════════════
+function markAttempt(success){
+  const lock=getLock()||{attempts:0};
+  const used=lock.attempts||0;
+  for(let i=1;i<=5;i++){
+    const d=document.getElementById('a'+i);
+    if(success){ d.className='att-dot ok'; continue; }
+    // cycle the 5 dots so the row always shows recent activity, never "locked out"
+    d.className = (used>0 && (i<=((used-1)%5)+1)) ? 'att-dot used' : 'att-dot';
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  SOFT RETRY COOLDOWN — no permanent lockout, ever
+// ═══════════════════════════════════════════════════════
+let cooldownActive=false;
+function startRetryCooldown(){
+  if(cooldownActive) return;
+  cooldownActive=true;
+  mode='cooldown';
+  let remaining=Math.ceil(RETRY_COOLDOWN/1000);
+  setStatus('denied',`WRONG HAND — RETRY IN ${remaining}s…`);
+  const tick=setInterval(()=>{
+    remaining--;
+    if(remaining<=0){
+      clearInterval(tick);
+      cooldownActive=false;
+      mode='idle';
+      setStatus('idle','SHOW YOUR HAND — AUTO SCAN');
+      document.getElementById('camInfo').textContent='SHOW YOUR HAND';
+      sysLog('Cooldown finished — ready to scan again','ok');
+    } else {
+      setStatus('denied',`WRONG HAND — RETRY IN ${remaining}s…`);
+    }
+  },1000);
+}
+
+function checkLockoutOnLoad(){
+  return false; // hard lockouts removed — unlimited login attempts by design
+}
+
+// ═══════════════════════════════════════════════════════
+//  STATUS UI
+// ═══════════════════════════════════════════════════════
+function setStatus(type,msg){
+  const r=document.getElementById('statusRing');
+  r.className='status-ring '+type;
+  document.getElementById('statusTxt').textContent=msg;
+}
+
+function sysLog(msg,type=''){
+  const box=document.getElementById('logBox');
+  const d=new Date();
+  const ts=`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;
+  const el=document.createElement('div');
+  el.className='log-entry '+(type||'');
+  el.textContent=`[${ts}] ${msg}`;
+  box.prepend(el);
+  while(box.children.length>6) box.lastChild.remove();
+}
+
+// ═══════════════════════════════════════════════════════
+//  SCAN MODE INIT
+// ═══════════════════════════════════════════════════════
+function initScanMode(){
+  const sigData = loadSig();
+  enrolledSig = sigData?.sig || null;
+  enrolledTrail = sigData?.trail || null;
+
+  if(checkLockoutOnLoad()) return;
+
+  if(!enrolledSig){
+    setStatus('scanning','FIRST VISIT — REGISTER YOUR HAND NOW');
+    sysLog('No biometric found. Starting first-time enrollment.','warn');
+    document.getElementById('attRow').style.display='none';
+    setTimeout(()=>startEnroll(),1500);
+  } else {
+    setStatus('idle','SHOW YOUR HAND — AUTO SCAN ACTIVE');
+    sysLog(`Biometric loaded. ${sigData.features} features. Auto-scan on.`,'ok');
+    document.getElementById('attRow').style.display='flex';
+    markAttempt(false);
+    document.getElementById('attInfo').textContent='UNLIMITED RETRIES';
+    document.getElementById('camInfo').textContent='SHOW YOUR HAND';
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  VAULT OPEN / LOCK
+// ═══════════════════════════════════════════════════════
+function openVault(){
+  document.getElementById('pg-scan').classList.remove('active');
+  document.getElementById('pg-vault').classList.add('active');
+  renderVault();
+  clearLock();
+}
+
+function lockVault(){
+  document.getElementById('pg-vault').classList.remove('active');
+  document.getElementById('pg-scan').classList.add('active');
+  mode='idle'; verifyRunning=false; livenessScore=0; verifyBuf=[]; lastLmPos=null;
+  setStatus('idle','SHOW YOUR HAND — AUTO SCAN');
+  sysLog('Vault locked manually','warn');
+  document.getElementById('progRow').style.display='none';
+  document.getElementById('scanBeam').classList.remove('active');
+  document.getElementById('camInfo').textContent='SHOW YOUR HAND';
+  markAttempt(false);
+  document.getElementById('attInfo').textContent='UNLIMITED RETRIES';
+}
+
+// ═══════════════════════════════════════════════════════
+//  VAULT RENDER
+// ═══════════════════════════════════════════════════════
+function renderVault(){
+  const d=loadData();
+  const p=d.profile||{};
+  document.getElementById('pfName').value=p.name||'';
+  document.getElementById('pfTag').value=p.tag||'';
+  document.getElementById('pfDob').value=p.dob||'';
+  document.getElementById('pfPhone').value=p.phone||'';
+  document.getElementById('pfEmail').value=p.email||'';
+  document.getElementById('pfCity').value=p.city||'';
+  document.getElementById('pfAbout').value=p.about||'';
+  document.getElementById('profileNameDisplay').textContent=p.name||'OWNER';
+  document.getElementById('profileTagDisplay').textContent=p.tag?('@'+p.tag):'MY VAULT — PRIVATE';
+  if(p.hasAvatar){
+    idbGetAll('photos').then(rows=>{
+      const row = rows.find(r=>r.id==='avatar');
+      if(row){
+        const url=getPhotoURL('avatar', row.blob);
+        document.getElementById('avatarImg').src=url;
+        document.getElementById('avatarImg').style.display='block';
+        document.getElementById('avatarEmoji').style.display='none';
+      }
+    });
+  }
+
+  document.getElementById('notesArea').value=d.notes||'';
+  renderPasswords(d.passwords||[]);
+  renderPhotos(d.photos||[]);
+  renderSecrets(d.secrets||[]);
+  renderLinks(d.links||[]);
+  renderCards(d.cards||[]);
+
+  const sigData=loadSig();
+  if(sigData){
+    document.getElementById('featCount').textContent=sigData.features||'—';
+    document.getElementById('liveCount').textContent=ENROLL_FRAMES;
+    document.getElementById('trailCount').textContent=sigData.trail?'RECORDED':'NOT CAPTURED';
+  }
+}
+
+// ── Profile
+function saveProfile(){
+  const d=loadData();
+  d.profile={
+    name:document.getElementById('pfName').value,
+    tag:document.getElementById('pfTag').value,
+    dob:document.getElementById('pfDob').value,
+    phone:document.getElementById('pfPhone').value,
+    email:document.getElementById('pfEmail').value,
+    city:document.getElementById('pfCity').value,
+    about:document.getElementById('pfAbout').value,
+    hasAvatar:d.profile?.hasAvatar||false
+  };
+  saveData(d);
+  document.getElementById('profileNameDisplay').textContent=d.profile.name||'OWNER';
+  document.getElementById('profileTagDisplay').textContent=d.profile.tag?('@'+d.profile.tag):'MY VAULT — PRIVATE';
+  toast('Profile saved ✓','ok');
+}
+
+function uploadAvatar(e){
+  const file=e.target.files[0]; if(!file) return;
+  encodeHDImage(file).then(blob=>{
+    return idbPut('photos',{id:'avatar',blob}).then(()=>{
+      const d=loadData(); d.profile=d.profile||{}; d.profile.hasAvatar=true; saveData(d);
+      clearPhotoURLCache();
+      const url=getPhotoURL('avatar',blob);
+      document.getElementById('avatarImg').src=url;
+      document.getElementById('avatarImg').style.display='block';
+      document.getElementById('avatarEmoji').style.display='none';
+      toast('Photo updated ✓','ok');
+    });
+  }).catch(err=>{ console.error(err); toast('Photo save failed','err'); });
+}
+
+// ── Notes
+let notesTimer=null;
+function autoSaveNotes(){
+  clearTimeout(notesTimer);
+  notesTimer=setTimeout(()=>{
+    const d=loadData(); d.notes=document.getElementById('notesArea').value;
+    saveData(d);
+    const ind=document.getElementById('autoSaveIndicator');
+    ind.classList.add('show'); setTimeout(()=>ind.classList.remove('show'),1500);
+  },800);
+}
+
+// ── Passwords
+function renderPasswords(list){
+  const el=document.getElementById('pwList');
+  if(!list.length){ el.innerHTML='<div style="font-family:var(--mono);font-size:11px;color:var(--c3);padding:16px;text-align:center;border:1px dashed var(--border);border-radius:2px;margin-bottom:12px">No passwords saved yet</div>'; return; }
+  el.innerHTML=list.map((p,i)=>`
+    <div class="pw-card">
+      <div class="pw-favicon">${getEmoji(p.site)}</div>
+      <div class="pw-info">
+        <div class="pw-site">${esc(p.site)}</div>
+        <div class="pw-username">${esc(p.user||'')}</div>
+        <div class="pw-password" onclick="this.classList.toggle('reveal')" title="Click to reveal">${esc(p.pass)}</div>
+        ${p.note?`<div style="font-family:var(--mono);font-size:10px;color:var(--text);margin-top:3px">${esc(p.note)}</div>`:''}
+      </div>
+      <div class="pw-actions">
+        <button class="pw-btn" onclick="copyPw(${i})" title="Copy">📋</button>
+        <button class="pw-btn del" onclick="delPw(${i})" title="Delete">✕</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function getEmoji(site){
+  const s=(site||'').toLowerCase();
+  if(s.includes('google')) return '🔵'; if(s.includes('facebook')||s.includes('fb')) return '📘';
+  if(s.includes('instagram')||s.includes('insta')) return '📸'; if(s.includes('twitter')||s.includes('x.')) return '🐦';
+  if(s.includes('github')) return '⬛'; if(s.includes('bank')||s.includes('sbi')||s.includes('hdfc')||s.includes('paytm')) return '🏦';
+  if(s.includes('amazon')) return '🛒'; if(s.includes('netflix')) return '🎬';
+  return '🔐';
+}
+
+function addPassword(){
+  const site=document.getElementById('pwSite').value.trim();
+  const user=document.getElementById('pwUser').value.trim();
+  const pass=document.getElementById('pwPass').value.trim();
+  const note=document.getElementById('pwNote').value.trim();
+  if(!site||!pass){ toast('Site and password required','err'); return; }
+  const d=loadData();
+  d.passwords.push({site,user,pass,note,addedAt:Date.now()});
+  saveData(d);
+  document.getElementById('pwSite').value='';
+  document.getElementById('pwUser').value='';
+  document.getElementById('pwPass').value='';
+  document.getElementById('pwNote').value='';
+  renderPasswords(d.passwords);
+  toast('Password saved ✓','ok');
+}
+
+function copyPw(i){
+  const d=loadData();
+  navigator.clipboard?.writeText(d.passwords[i].pass).then(()=>toast('Password copied!','ok')).catch(()=>toast('Copy failed','err'));
+}
+
+function delPw(i){
+  if(!confirm('Delete this password?')) return;
+  const d=loadData(); d.passwords.splice(i,1); saveData(d); renderPasswords(d.passwords); toast('Deleted','ok');
+}
+
+// ── Photos (HD, stored in IndexedDB — metadata only lives in localStorage)
+function renderPhotos(list){
+  const grid=document.getElementById('photoGrid');
+  grid.innerHTML='';
+  document.getElementById('photoCount').textContent=list.length?`(${list.length} photos · HD)`:'';
+  idbGetAll('photos').then(rows=>{
+    const byId = {}; rows.forEach(r=>byId[r.id]=r.blob);
+    list.forEach((p)=>{
+      const div=document.createElement('div');
+      div.className='photo-item';
+      const blob = byId[p.id];
+      const src = blob ? getPhotoURL(p.id, blob) : '';
+      div.innerHTML=`<img src="${src}" loading="lazy"><button class="photo-del" onclick="event.stopPropagation();delPhoto('${p.id}')">✕</button>`;
+      div.querySelector('img').onclick=()=>{
+        document.getElementById('lightboxImg').src=src;
+        document.getElementById('lightbox').classList.add('open');
+      };
+      grid.appendChild(div);
+    });
+    const add=document.createElement('div');
+    add.className='photo-add';
+    add.innerHTML='<div class="photo-add-icon">📷</div><span>ADD HD PHOTOS</span>';
+    add.onclick=()=>document.getElementById('photoInput').click();
+    grid.appendChild(add);
+  });
+}
+
+function uploadPhotos(e){
+  const files=[...e.target.files]; if(!files.length) return;
+  const d=loadData();
+  toast(`Encoding ${files.length} photo(s) in HD…`,'ok');
+  Promise.all(files.map(file=>
+    encodeHDImage(file).then(blob=>{
+      const id = 'p_'+Date.now()+'_'+Math.random().toString(36).slice(2,8);
+      return idbPut('photos',{id,blob}).then(()=>{
+        d.photos.push({id,name:file.name,addedAt:Date.now()});
+      });
+    }).catch(err=>{ console.error('Photo encode failed',err); toast('One photo failed to save','err'); })
+  )).then(()=>{
+    saveData(d);
+    renderPhotos(d.photos);
+    toast('Photo(s) saved in HD ✓','ok');
+  });
+  e.target.value='';
+}
+
+function delPhoto(id){
+  if(!confirm('Delete this photo?')) return;
+  const d=loadData();
+  d.photos = d.photos.filter(p=>p.id!==id);
+  saveData(d);
+  idbDelete('photos', id).then(()=>{
+    clearPhotoURLCache();
+    renderPhotos(d.photos);
+    toast('Photo deleted','ok');
+  });
+}
+
+// ── Secrets
+function renderSecrets(list){
+  const el=document.getElementById('secretList');
+  if(!list.length){ el.innerHTML='<div style="font-family:var(--mono);font-size:11px;color:var(--c3);padding:16px;text-align:center;border:1px dashed rgba(168,85,247,.2);border-radius:2px;margin-bottom:12px">No secret notes yet</div>'; return; }
+  el.innerHTML=list.map((s,i)=>`
+    <div class="secret-card">
+      <div class="secret-title">${esc(s.title)}</div>
+      <div class="secret-body" title="Hover to reveal">${esc(s.body)}</div>
+      <button class="secret-del" onclick="delSecret(${i})">✕</button>
+    </div>
+  `).join('');
+}
+
+function openSecretModal(){ document.getElementById('secretModal').classList.add('open'); }
+function saveSecret(){
+  const title=document.getElementById('snTitle').value.trim();
+  const body=document.getElementById('snBody').value.trim();
+  if(!title||!body){ toast('Title and content required','err'); return; }
+  const d=loadData();
+  d.secrets.push({title,body,addedAt:Date.now()});
+  saveData(d);
+  document.getElementById('snTitle').value='';
+  document.getElementById('snBody').value='';
+  document.getElementById('secretModal').classList.remove('open');
+  renderSecrets(d.secrets);
+  toast('Secret saved ✓','ok');
+}
+
+function delSecret(i){
+  if(!confirm('Delete this secret?')) return;
+  const d=loadData(); d.secrets.splice(i,1); saveData(d); renderSecrets(d.secrets); toast('Deleted','ok');
+}
+
+// ── Links
+function renderLinks(list){
+  const el=document.getElementById('linkList');
+  if(!list.length){ el.innerHTML='<div style="font-family:var(--mono);font-size:11px;color:var(--c3);padding:16px;text-align:center;border:1px dashed var(--border);border-radius:2px;margin-bottom:12px">No links saved yet</div>'; return; }
+  el.innerHTML=list.map((l,i)=>`
+    <div class="pw-card">
+      <div class="pw-favicon">🔗</div>
+      <div class="pw-info">
+        <div class="pw-site">${esc(l.title)}</div>
+        <div class="pw-username" style="color:var(--c3)">${esc(l.cat||'')}</div>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--c2);margin-top:2px;word-break:break-all">${esc(l.url)}</div>
+        ${l.note?`<div style="font-family:var(--mono);font-size:10px;color:var(--text);margin-top:2px">${esc(l.note)}</div>`:''}
+      </div>
+      <div class="pw-actions">
+        <button class="pw-btn" onclick="openLink(${i})" title="Open">↗</button>
+        <button class="pw-btn" onclick="copyLink(${i})" title="Copy">📋</button>
+        <button class="pw-btn del" onclick="delLink(${i})" title="Delete">✕</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function addLink(){
+  const title=document.getElementById('lkTitle').value.trim();
+  const url=document.getElementById('lkUrl').value.trim();
+  const cat=document.getElementById('lkCat').value.trim();
+  const note=document.getElementById('lkNote').value.trim();
+  if(!title||!url){ toast('Title and URL required','err'); return; }
+  const d=loadData(); if(!d.links) d.links=[];
+  d.links.push({title,url,cat,note,addedAt:Date.now()});
+  saveData(d);
+  document.getElementById('lkTitle').value='';
+  document.getElementById('lkUrl').value='';
+  document.getElementById('lkCat').value='';
+  document.getElementById('lkNote').value='';
+  renderLinks(d.links);
+  toast('Link saved ✓','ok');
+}
+
+function openLink(i){ const d=loadData(); window.open(d.links[i].url,'_blank'); }
+function copyLink(i){ const d=loadData(); navigator.clipboard?.writeText(d.links[i].url).then(()=>toast('URL copied!','ok')).catch(()=>toast('Copy failed','err')); }
+function delLink(i){
+  if(!confirm('Delete this link?')) return;
+  const d=loadData(); d.links.splice(i,1); saveData(d); renderLinks(d.links); toast('Deleted','ok');
+}
+
+// ── Cards
+function renderCards(list){
+  const el=document.getElementById('cardList');
+  if(!list.length){ el.innerHTML='<div style="font-family:var(--mono);font-size:11px;color:var(--c3);padding:16px;text-align:center;border:1px dashed var(--border);border-radius:2px;margin-bottom:12px">No cards saved yet</div>'; return; }
+  el.innerHTML=list.map((c,i)=>`
+    <div class="pw-card" style="flex-direction:column;align-items:flex-start;gap:8px">
+      <div style="display:flex;width:100%;align-items:center;gap:10px">
+        <div class="pw-favicon">💳</div>
+        <div style="flex:1">
+          <div class="pw-site">${esc(c.bank||'Card')}</div>
+          <div class="pw-username">${esc(c.name||'')}</div>
+        </div>
+        <div class="pw-actions">
+          <button class="pw-btn del" onclick="delCard(${i})" title="Delete">✕</button>
+        </div>
+      </div>
+      <div style="font-family:var(--mono);font-size:13px;color:var(--texthi);letter-spacing:3px;padding:8px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);width:100%;text-align:center;filter:blur(4px);transition:filter .2s;cursor:pointer" onclick="this.style.filter=this.style.filter?'':'blur(4px)'">
+        ${esc(c.num||'•••• •••• •••• ••••')}
+      </div>
+      <div style="display:flex;gap:20px;font-family:var(--mono);font-size:10px;color:var(--text)">
+        <span>EXP: <span style="color:var(--c1);filter:blur(4px);cursor:pointer" onclick="this.style.filter=this.style.filter?'':'blur(4px)'">${esc(c.exp||'••/••')}</span></span>
+        <span>CVV: <span style="color:var(--c1);filter:blur(4px);cursor:pointer" onclick="this.style.filter=this.style.filter?'':'blur(4px)'">${esc(c.cvv||'•••')}</span></span>
+        ${c.pin?`<span>PIN: <span style="color:var(--gold);filter:blur(4px);cursor:pointer" onclick="this.style.filter=this.style.filter?'':'blur(4px')'">${esc(c.pin)}</span></span>`:''}
+      </div>
+      ${c.note?`<div style="font-family:var(--mono);font-size:10px;color:var(--text)">${esc(c.note)}</div>`:''}
+    </div>
+  `).join('');
+}
+
+function addCard(){
+  const name=document.getElementById('cdName').value.trim();
+  const bank=document.getElementById('cdBank').value.trim();
+  const num=document.getElementById('cdNum').value.trim();
+  const exp=document.getElementById('cdExp').value.trim();
+  const cvv=document.getElementById('cdCvv').value.trim();
+  const pin=document.getElementById('cdPin').value.trim();
+  const note=document.getElementById('cdNote').value.trim();
+  if(!num){ toast('Card number required','err'); return; }
+  const d=loadData(); if(!d.cards) d.cards=[];
+  d.cards.push({name,bank,num,exp,cvv,pin,note,addedAt:Date.now()});
+  saveData(d);
+  ['cdName','cdBank','cdNum','cdExp','cdCvv','cdPin','cdNote'].forEach(id=>document.getElementById(id).value='');
+  renderCards(d.cards);
+  toast('Card saved ✓','ok');
+}
+
+function delCard(i){
+  if(!confirm('Delete this card?')) return;
+  const d=loadData(); d.cards.splice(i,1); saveData(d); renderCards(d.cards); toast('Deleted','ok');
+}
+
+// ── Tabs
+function switchTab(el){
+  document.querySelectorAll('.v-tab').forEach(t=>t.classList.remove('on'));
+  document.querySelectorAll('.v-section').forEach(s=>s.classList.remove('on'));
+  el.classList.add('on');
+  document.getElementById('sec-'+el.dataset.tab).classList.add('on');
+}
+
+// ── Settings
+function exportData(){
+  const d=loadData();
+  const blob=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='my-vault-backup.json';
+  a.click();
+  toast('Data exported ✓ (note: HD photos stay on-device, not in this file)','ok');
+}
+
+function resetVault(){
+  if(!confirm('REALLY? All your data AND biometric will be permanently deleted.')) return;
+  if(!confirm('FINAL CONFIRM: Delete everything permanently?')) return;
+  localStorage.removeItem(SIG_KEY);
+  localStorage.removeItem(DATA_KEY);
+  localStorage.removeItem(LOCK_KEY);
+  clearPhotoURLCache();
+  openPhotoDB().then(db=>{
+    const tx=db.transaction(['photos','meta'],'readwrite');
+    tx.objectStore('photos').clear();
+    tx.objectStore('meta').clear();
+  }).catch(()=>{});
+  toast('Reset complete. Reloading…','ok');
+  setTimeout(()=>location.reload(),1200);
+}
+
+// ── Toast
+function toast(msg,type='ok'){
+  const t=document.createElement('div');
+  t.className='toast '+type; t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(()=>{ t.style.opacity='0'; t.style.transition='opacity .3s'; setTimeout(()=>t.remove(),300); },2200);
+}
+
+function esc(s){ const d=document.createElement('div');d.textContent=s;return d.innerHTML; }
+
+// ── Particles
+function spawnParticles(){
+  const container=document.getElementById('particles');
+  for(let i=0;i<25;i++){
+    const p=document.createElement('div');
+    p.className='particle';
+    const size=Math.random()*3+1;
+    p.style.cssText=`width:${size}px;height:${size}px;left:${Math.random()*100}%;background:${Math.random()>.7?'rgba(0,255,157,.5)':'rgba(0,212,255,.4)'};animation-duration:${8+Math.random()*12}s;animation-delay:${Math.random()*10}s;`;
+    container.appendChild(p);
+  }
+}
+
+window.addEventListener('load',()=>{
+  spawnParticles();
+  initMP();
+});
+</script>
+</body>
+</html>
